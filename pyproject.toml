@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rga"
+version = "2.0.0"
+description = "Relative growth advantage (RGA) analysis of SARS-CoV-2 lineages from sequencing counts"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "scipy>=1.10",
+    "statsmodels>=0.14",
+    "matplotlib>=3.7",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+rga = "rga.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rga"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

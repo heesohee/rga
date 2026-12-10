@@ -1,0 +1,21 @@
+region,parameter,description,estimate,ci_lower,ci_upper
+South Korea,a,"logistic growth rate (a, per day)",0.0706762,0.0682969,0.0730555
+South Korea,t0,"sigmoid midpoint (t0, days from start)",139.552,138.78,140.324
+South Korea,fd,"relative growth advantage, discrete (fd)",0.444144,0.426276,0.462011
+South Korea,fc,"relative growth advantage, continuous (fc)",0.367516,0.355144,0.379889
+Busan,a,"logistic growth rate (a, per day)",0.07182,0.0657294,0.0779105
+Busan,t0,"sigmoid midpoint (t0, days from start)",138.67,136.739,140.601
+Busan,fd,"relative growth advantage, discrete (fd)",0.452758,0.406748,0.498768
+Busan,fc,"relative growth advantage, continuous (fc)",0.373464,0.341793,0.405135
+Gyeonggi,a,"logistic growth rate (a, per day)",0.0702134,0.0662045,0.0742223
+Gyeonggi,t0,"sigmoid midpoint (t0, days from start)",139.413,138.111,140.715
+Gyeonggi,fd,"relative growth advantage, discrete (fd)",0.440672,0.410639,0.470705
+Gyeonggi,fc,"relative growth advantage, continuous (fc)",0.36511,0.344263,0.385956
+Incheon,a,"logistic growth rate (a, per day)",0.0664384,0.0606666,0.0722103
+Incheon,t0,"sigmoid midpoint (t0, days from start)",140.816,138.683,142.948
+Incheon,fd,"relative growth advantage, discrete (fd)",0.412668,0.370268,0.455067
+Incheon,fc,"relative growth advantage, continuous (fc)",0.34548,0.315466,0.375493
+Seoul,a,"logistic growth rate (a, per day)",0.0726789,0.0685045,0.0768534
+Seoul,t0,"sigmoid midpoint (t0, days from start)",139.595,138.306,140.885
+Seoul,fd,"relative growth advantage, discrete (fd)",0.459261,0.427585,0.490938
+Seoul,fc,"relative growth advantage, continuous (fc)",0.37793,0.356223,0.399638
