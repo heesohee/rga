@@ -1,6 +1,6 @@
 ---
 title: "상대 성장 우위 보고서"
-subtitle: "rga"
+subtitle: "virus-growth-advantage"
 lang: ko
 date-format: "YYYY년 M월 D일"
 format:
