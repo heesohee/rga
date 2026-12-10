@@ -1,0 +1,339 @@
+---
+title: "상대 성장 우위 보고서"
+subtitle: "rga"
+lang: ko
+date-format: "YYYY년 M월 D일"
+format:
+  html:
+    toc: true
+    toc-title: 목차
+    toc-depth: 2
+    number-sections: false
+    code-fold: true
+    code-summary: 코드 보기
+    embed-resources: true
+    theme: cosmo
+    fig-width: 9
+    fig-height: 5
+jupyter: python3
+execute:
+  echo: false
+  warning: false
+---
+
+```{python}
+# | tags: [parameters]
+# | echo: false
+# Overridden with -P, e.g.
+#   quarto render report.qmd -P input:../data/example/example_lineages.tsv -P variant:HK.3
+input = "../data/example/example_lineages.tsv"
+variant = "HK.3"
+generation_time = 5.2
+reproduction_number = 1.0
+months = 0  # 0 = 전체 기간
+alpha = 0.95
+by_region = True
+label = "South Korea"
+forecast_days = 0
+```
+
+```{python}
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+from IPython.display import HTML, Markdown, display
+
+from rga import read_lineage_table, run_rga
+from rga.model import predict_proportion
+
+COLORS = {"fit": "#151624", "band": "rgba(191,191,191,0.55)", "points": "#67916E",
+          "total": "#1883C6", "variant": "#73071F"}
+
+_first_figure = True
+
+
+def show(figure):
+    """plotly 그림을 그린다. plotly 번들은 문서에 한 번만 싣는다."""
+    global _first_figure
+    display(HTML(figure.to_html(include_plotlyjs="cdn" if _first_figure else False, full_html=False)))
+    _first_figure = False
+
+
+def pct(value, digits=1):
+    return f"{value * 100:.{digits}f}%"
+
+
+source = Path(input)
+frame = read_lineage_table(source)
+result = run_rga(
+    frame,
+    variant=variant,
+    generation_time=generation_time,
+    reproduction_number=reproduction_number,
+    months=months or None,
+    alpha=alpha,
+    by_region=by_region and "region" in frame.columns,
+    label=label,
+)
+est, window, daily = result.estimate, result.window, result.daily
+```
+
+`{python} source.name` 의 `{python} result.variant`\* 계통을 분석한 결과입니다.
+계통 이름 뒤의 \*는 하위 계통을 포함한다는 뜻입니다 (`{python} result.variant`\*는
+`{python} result.variant`.1을 포함하고 `{python} result.variant.split(".")[0]`30 같은 다른 계통은 제외합니다).
+
+::: {.callout-note collapse="true"}
+## 상대 성장 우위란
+
+하루 단위로 센 계통 비율에 로지스틱 곡선 $p(t) = 1 / (1 + e^{-a(t - t_0)})$ 를 적합하고,
+성장률 $a$ 와 세대 시간 $g$ 로부터 두 가지 상대 성장 우위를 구합니다.
+
+- **fd** $= e^{ag} - 1$ — 세대를 띄엄띄엄 볼 때. "한 세대가 지날 때마다 기존 계통보다 몇 % 더 퍼지는가"
+- **fc** $= ag / R$ — 세대를 연속으로 볼 때. 재생산수 $R$ 을 함께 씁니다
+
+신뢰구간은 적합된 계수의 공분산에 델타 방법을 적용해 구합니다. 식은
+[docs/method.md](https://github.com/heesohee/rga/blob/main/docs/method.md)에 있습니다.
+:::
+
+## 분석 요약
+
+```{python}
+summary = pd.DataFrame(
+    [
+        ("대상 계통", f"{result.variant}* ({result.label})"),
+        ("분석 기간", f"{window.start:%Y-%m-%d} ~ {window.end:%Y-%m-%d} ({window.days}일)"),
+        ("시퀀싱 건수", f"{est.n_sequenced:,}건"),
+        (f"{result.variant}* 건수", f"{est.n_variant:,}건 ({pct(est.n_variant / est.n_sequenced)})"),
+        ("세대 시간 g", f"{est.generation_time:g}일"),
+        ("재생산수 R", f"{est.reproduction_number:g}"),
+        ("신뢰수준", f"{est.alpha:.0%}"),
+    ],
+    columns=["항목", "값"],
+)
+display(summary.style.hide(axis="index").set_properties(**{"text-align": "left"}))
+```
+
+::: {.grid}
+
+::: {.g-col-4}
+### 상대 성장 우위 fd
+
+**`{python} pct(est.fd)`**
+
+`{python} f"{est.alpha:.0%}"` CI `{python} pct(est.fd_ci.lower)` ~ `{python} pct(est.fd_ci.upper)`
+:::
+
+::: {.g-col-4}
+### 상대 성장 우위 fc
+
+**`{python} pct(est.fc)`**
+
+`{python} f"{est.alpha:.0%}"` CI `{python} pct(est.fc_ci.lower)` ~ `{python} pct(est.fc_ci.upper)`
+:::
+
+::: {.g-col-4}
+### 50% 도달 추정일
+
+**`{python} f"{result.midpoint_date:%Y-%m-%d}"`**
+
+성장률 a = `{python} f"{est.a:.4f}"`/일
+:::
+
+:::
+
+## 일별 비율과 적합 곡선
+
+점은 그날 시퀀싱된 검체 중 해당 계통의 비율이고, 선은 적합한 로지스틱 곡선입니다.
+회색 띠는 `{python} f"{est.alpha:.0%}"` 신뢰구간입니다. 선 위에 마우스를 올리면 값을 볼 수 있습니다.
+
+```{python}
+span = np.arange(window.days + 1 + max(forecast_days, 0))
+curve_dates = window.start + pd.to_timedelta(span, unit="D")
+fitted, lower, upper = predict_proportion(est, span)
+
+figure = go.Figure()
+figure.add_trace(go.Scatter(
+    x=list(curve_dates) + list(curve_dates[::-1]),
+    y=list(upper * 100) + list(lower[::-1] * 100),
+    fill="toself", fillcolor=COLORS["band"], line=dict(width=0),
+    hoverinfo="skip", name=f"{est.alpha:.0%} 신뢰구간",
+))
+figure.add_trace(go.Scatter(
+    x=curve_dates, y=fitted * 100, mode="lines", line=dict(color=COLORS["fit"], width=2),
+    name="로지스틱 적합", hovertemplate="%{x|%Y-%m-%d}<br>적합값 %{y:.1f}%<extra></extra>",
+))
+figure.add_trace(go.Scatter(
+    x=daily["date"], y=daily["variant"] / daily["sequenced"] * 100, mode="markers",
+    marker=dict(color=COLORS["points"], size=5),
+    name=f"{result.variant}* 일별 비율",
+    customdata=np.stack([daily["variant"], daily["sequenced"]], axis=-1),
+    hovertemplate="%{x|%Y-%m-%d}<br>%{y:.1f}% (%{customdata[0]}/%{customdata[1]}건)<extra></extra>",
+))
+if forecast_days > 0:
+    figure.add_vline(x=window.end, line=dict(color=COLORS["fit"], width=1, dash="dot"))
+
+figure.update_layout(
+    title=f"{result.variant}* in {result.label}, {window.start:%Y-%m-%d} ~ {window.end:%Y-%m-%d}",
+    xaxis_title="날짜", yaxis_title=f"시퀀싱 중 {result.variant}* 비율 (%)",
+    yaxis=dict(range=[0, 100]), hovermode="x unified",
+    template="plotly_white", height=460, margin=dict(l=60, r=30, t=60, b=50),
+    legend=dict(orientation="h", yanchor="bottom", y=-0.25, xanchor="center", x=0.5),
+)
+show(figure)
+```
+
+## 주별 시퀀싱 건수
+
+막대는 해당 계통, 선은 전체 시퀀싱 건수입니다. 비율이 아무리 높아도 검체 수가 적은
+기간은 추정이 불안정하므로 함께 봅니다.
+
+```{python}
+weekly = (
+    daily.set_index("date")[["sequenced", "variant"]]
+    .resample("W-MON", label="left", closed="left")
+    .sum()
+    .reset_index()
+)
+
+figure = go.Figure()
+figure.add_trace(go.Bar(
+    x=weekly["date"], y=weekly["variant"], marker_color=COLORS["variant"],
+    name=f"{result.variant}*", hovertemplate="%{x|%Y-%m-%d} 주<br>%{y:,}건<extra></extra>",
+))
+figure.add_trace(go.Scatter(
+    x=weekly["date"], y=weekly["sequenced"], mode="lines+markers",
+    line=dict(color=COLORS["total"]), name="전체 시퀀싱",
+    hovertemplate="%{x|%Y-%m-%d} 주<br>%{y:,}건<extra></extra>",
+))
+figure.update_layout(
+    xaxis_title="주 시작일", yaxis_title="주별 검체 수", hovermode="x unified",
+    template="plotly_white", height=380, margin=dict(l=60, r=30, t=30, b=50),
+    legend=dict(orientation="h", yanchor="bottom", y=-0.3, xanchor="center", x=0.5),
+)
+show(figure)
+```
+
+## 추정값과 신뢰구간
+
+```{python}
+table = result.to_table()
+shown = table.assign(
+    값=table.apply(
+        lambda row: (
+            f"{row['estimate'] * 100:.1f}%" if row["parameter"] in ("fd", "fc")
+            else f"{row['estimate']:.4f}" if row["parameter"] == "a"
+            else f"{row['estimate']:.1f}"
+        ),
+        axis=1,
+    ),
+    신뢰구간=table.apply(
+        lambda row: (
+            f"{row['ci_lower'] * 100:.1f}% ~ {row['ci_upper'] * 100:.1f}%"
+            if row["parameter"] in ("fd", "fc")
+            else f"{row['ci_lower']:.4f} ~ {row['ci_upper']:.4f}"
+            if row["parameter"] == "a"
+            else f"{row['ci_lower']:.1f} ~ {row['ci_upper']:.1f}"
+        ),
+        axis=1,
+    ),
+).rename(columns={"region": "지역", "parameter": "모수", "description": "설명"})
+
+display(
+    shown[["지역", "모수", "설명", "값", "신뢰구간"]]
+    .style.hide(axis="index")
+    .set_properties(**{"text-align": "left"})
+)
+```
+
+t0는 분석 시작일(`{python} f"{window.start:%Y-%m-%d}"`)로부터의 일수입니다.
+
+```{python}
+# | output: asis
+if result.regional:
+    display(Markdown("## 지역별 추정"))
+    display(Markdown(
+        "지역마다 따로 적합한 결과입니다. 검체가 적은 지역은 신뢰구간이 넓습니다."
+    ))
+```
+
+```{python}
+if result.regional:
+    rows = []
+    for region, regional in sorted(result.regional.items(), key=lambda item: -item[1].fd):
+        rows.append({
+            "지역": region,
+            "시퀀싱": f"{regional.n_sequenced:,}",
+            f"{result.variant}*": f"{regional.n_variant:,}",
+            "fd": regional.fd * 100,
+            "하한": regional.fd_ci.lower * 100,
+            "상한": regional.fd_ci.upper * 100,
+        })
+    regional_table = pd.DataFrame(rows)
+
+    figure = go.Figure()
+    figure.add_trace(go.Scatter(
+        x=regional_table["fd"], y=regional_table["지역"], mode="markers",
+        marker=dict(color=COLORS["points"], size=9),
+        error_x=dict(
+            type="data", symmetric=False,
+            array=regional_table["상한"] - regional_table["fd"],
+            arrayminus=regional_table["fd"] - regional_table["하한"],
+            color=COLORS["fit"], thickness=1.2, width=5,
+        ),
+        hovertemplate="%{y}<br>fd %{x:.1f}%<extra></extra>", name="fd",
+    ))
+    figure.add_vline(
+        x=est.fd * 100, line=dict(color=COLORS["variant"], width=1, dash="dash"),
+        annotation_text=f"전체 {est.fd * 100:.1f}%", annotation_position="top",
+    )
+    figure.update_layout(
+        xaxis_title=f"상대 성장 우위 fd (%), {est.alpha:.0%} 신뢰구간",
+        yaxis_title="", template="plotly_white",
+        height=max(260, 46 * len(regional_table) + 120),
+        margin=dict(l=120, r=40, t=40, b=50), showlegend=False,
+    )
+    show(figure)
+```
+
+```{python}
+if result.regional:
+    formatted = regional_table.assign(
+        fd=lambda d: d["fd"].map("{:.1f}%".format),
+        신뢰구간=lambda d: d.apply(lambda row: f"{row['하한']:.1f}% ~ {row['상한']:.1f}%", axis=1),
+    )
+    display(
+        formatted[["지역", "시퀀싱", f"{result.variant}*", "fd", "신뢰구간"]]
+        .style.hide(axis="index")
+        .set_properties(**{"text-align": "left"})
+    )
+```
+
+```{python}
+# | output: asis
+if result.skipped_regions:
+    lines = "\n".join(f"- **{region}**: {reason}" for region, reason in result.skipped_regions.items())
+    display(Markdown(f"다음 지역은 추정하지 못했습니다.\n\n{lines}"))
+```
+
+## 일별 집계
+
+적합에 쓴 숫자입니다. 검체가 하나도 없는 날은 빠져 있습니다.
+
+```{python}
+counts = daily[["date", "t", "sequenced", "variant"]].copy()
+counts["비율"] = (counts["variant"] / counts["sequenced"] * 100).map("{:.1f}%".format)
+counts["date"] = counts["date"].dt.strftime("%Y-%m-%d")
+display(
+    counts.rename(columns={"date": "날짜", "t": "경과일", "sequenced": "시퀀싱", "variant": f"{result.variant}*"})
+    .style.hide(axis="index")
+    .set_properties(**{"text-align": "right"})
+)
+```
+
+---
+
+<sub>`{python} f"{date.today():%Y-%m-%d}"` 생성 ·
+[rga](https://github.com/heesohee/rga) `{python} __import__("rga").__version__`</sub>

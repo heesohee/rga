@@ -54,6 +54,31 @@ rga -i data/example/example_lineages.tsv -o results -v HK.3
 | `rga_<변이>.png` | 일별 변이 비율과 로지스틱 적합 곡선 |
 | `rga_<변이>_weekly.png` | 주별 시퀀싱 수 (`--weekly-plot`) |
 
+### Quarto 보고서
+
+분석 결과를 그대로 읽는 대신, 마우스를 올리면 값이 보이는 그래프와 표가 들어간 HTML 보고서 한 장으로 만든다.
+적합 곡선과 신뢰구간, 주별 검체 수, 지역별 추정, 일별 집계가 모두 들어간다.
+
+```bash
+uv pip install -e '.[report]'
+cd report && quarto render report.qmd -P input:../data/example/example_lineages.tsv -P variant:HK.3
+```
+
+| 파라미터 | 기본값 | 설명 |
+|---|---|---|
+| `input` | `../data/example/example_lineages.tsv` | 입력 파일 |
+| `variant` | `HK.3` | 대상 계통 |
+| `generation_time` | `5.2` | 세대 시간(일) |
+| `reproduction_number` | `1.0` | 재생산수 R |
+| `months` | `0` | 분석 기간(개월). `0`이면 전체 기간 |
+| `alpha` | `0.95` | 신뢰수준 |
+| `by_region` | `True` | 지역별 추정 포함 (`region` 열이 있을 때만) |
+| `label` | `South Korea` | 전체 지역 이름 |
+| `forecast_days` | `0` | 적합 곡선을 며칠 더 그릴지 |
+
+Quarto가 보조 파일을 실행 위치 기준으로 찾기 때문에 `report/` 안에서 실행한다.
+보고서는 CLI와 같은 `run_rga`를 호출하므로 숫자는 `rga` 명령 결과와 같다.
+
 ### Python에서
 
 ```python
@@ -88,11 +113,15 @@ src/rga/
 ├── analysis.py  전체 흐름(run_rga)과 결과 표
 ├── plot.py      그림
 └── cli.py       명령줄 도구
+
+report/
+└── report.qmd   Quarto 보고서 (파라미터로 입력 파일과 계통 지정)
 ```
 
 ## 변경 이력
 
 **2.0.0 (2026-12)**: 전면 재작성
+- Quarto 보고서(`report/report.qmd`) 추가. 적합 곡선·주별 검체 수·지역별 추정을 interactive HTML 한 장으로 묶는다
 - `developer/`와 `docker/`로 갈라져 있던 코드를 `src/rga` 패키지 하나로 합침. `--months`는 선택 옵션이 됨
 - 2024년 버전과 같은 기간(`--months`)이면 추정값과 신뢰구간이 같다 (실제 데이터로 확인)
 - 고친 점

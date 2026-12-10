@@ -19,6 +19,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
+# Quarto report: rendered with `quarto render report/report.qmd`
+report = ["plotly>=5.18", "jupyter>=1", "papermill>=2.4"]
 
 [project.scripts]
 rga = "rga.cli:main"

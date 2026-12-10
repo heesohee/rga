@@ -23,3 +23,10 @@ dist/
 .DS_Store
 .idea/
 .vscode/
+.claude/
+
+# Quarto 렌더 결과
+report/*.html
+report/*_files/
+report/.quarto/
+*.quarto_ipynb
