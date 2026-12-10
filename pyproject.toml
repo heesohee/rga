@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "rga"
+name = "virus-growth-advantage"
 version = "2.0.0"
 description = "Relative growth advantage (RGA) analysis of SARS-CoV-2 lineages from sequencing counts"
 readme = "README.md"

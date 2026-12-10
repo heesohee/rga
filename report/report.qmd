@@ -95,7 +95,7 @@ est, window, daily = result.estimate, result.window, result.daily
 - **fc** $= ag / R$ — 세대를 연속으로 볼 때. 재생산수 $R$ 을 함께 씁니다
 
 신뢰구간은 적합된 계수의 공분산에 델타 방법을 적용해 구합니다. 식은
-[docs/method.md](https://github.com/heesohee/rga/blob/main/docs/method.md)에 있습니다.
+[docs/method.md](https://github.com/heesohee/virus-growth-advantage/blob/main/docs/method.md)에 있습니다.
 :::
 
 ## 분석 요약
@@ -336,4 +336,4 @@ display(
 ---
 
 <sub>`{python} f"{date.today():%Y-%m-%d}"` 생성 ·
-[rga](https://github.com/heesohee/rga) `{python} __import__("rga").__version__`</sub>
+[virus-growth-advantage](https://github.com/heesohee/virus-growth-advantage) `{python} __import__("rga").__version__`</sub>

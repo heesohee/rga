@@ -1,11 +1,15 @@
-# rga: SARS-CoV-2 변이의 상대 성장 우위 분석
+# virus-growth-advantage
+
+**Estimate how fast a SARS-CoV-2 lineage outgrows the ones already circulating.**
 
 시퀀싱된 검체의 날짜와 Pango lineage로부터, 새 변이가 기존 계통보다 얼마나 빨리 퍼지는지(Relative Growth Advantage, RGA)를 추정한다.
 일별 변이 비율에 로지스틱 곡선을 적합하고, 성장률과 세대 시간으로 상대 성장 우위와 신뢰구간을 계산한다. 자세한 식은 [docs/method.md](docs/method.md)에 있다.
 
+**→ [예제 보고서 보기](https://heesohee.github.io/virus-growth-advantage/)** — push할 때마다 GitHub Actions가 다시 만든다.
+
 ![예시 결과](docs/images/example_rga_HK.3.png)
 
-*합성 예시 데이터로 만든 그림*
+*합성 예시 데이터로 만든 그림. 명령줄 도구 이름은 `rga`다.*
 
 ## 설치
 
@@ -94,8 +98,8 @@ plot_growth(result).savefig("HK.3.png")
 ### Docker
 
 ```bash
-docker build -t rga:2.0 .
-docker run --rm -v "$PWD/data:/vol" rga:2.0 -i /vol/example/example_lineages.tsv -o /vol/results -v HK.3
+docker build -t virus-growth-advantage:2.0 .
+docker run --rm -v "$PWD/data:/vol" virus-growth-advantage:2.0 -i /vol/example/example_lineages.tsv -o /vol/results -v HK.3
 ```
 
 ## 개발

@@ -1,0 +1,64 @@
+name: Example report
+
+# Renders the Quarto report on the committed synthetic example data and
+# publishes it to GitHub Pages. No real surveillance data is involved.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the package
+        run: pip install -e ".[dev,report]"
+
+      - name: Run the unit tests
+        run: pytest -q
+
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: 1.11.9
+
+      # Quarto resolves supporting files against the directory it is started in,
+      # so the report is rendered from report/ and then moved into _site/.
+      - name: Render the report
+        working-directory: report
+        run: |
+          quarto render report.qmd \
+            -P input:../data/example/example_lineages.tsv \
+            -P variant:HK.3 \
+            --output index.html
+          mkdir -p ../_site
+          mv index.html ../_site/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
